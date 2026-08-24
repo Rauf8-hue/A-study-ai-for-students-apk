@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Lumen</string>
+    <string name="tagline">Learn Smarter, Every Day.</string>
+    <string name="developer_name">Rauf</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_ask">Ask Lumen</string>
+    <string name="tab_study">Study</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_progress">Progress</string>
+    <string name="tab_profile">Profile</string>
+</resources>

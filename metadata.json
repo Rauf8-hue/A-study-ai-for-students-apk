@@ -1,0 +1,6 @@
+{
+  "name": "Lumen",
+  "description": "Learn Smarter, Every Day. Premium AI study assistant for students with homework help, notes summarizer, flashcards, quiz generator, and study planner.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
