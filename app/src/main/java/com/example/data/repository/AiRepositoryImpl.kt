@@ -33,7 +33,7 @@ class AiRepositoryImpl(
     ): AiResult<String> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Please ensure the Gemini API key is configured.")
+            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
         }
 
         try {
@@ -101,7 +101,7 @@ class AiRepositoryImpl(
     ): AiResult<String> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Gemini API key is not configured.")
+            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
         }
 
         try {
@@ -152,7 +152,7 @@ class AiRepositoryImpl(
     ): AiResult<String> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Gemini API key is not configured.")
+            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
         }
 
         try {
@@ -193,7 +193,7 @@ class AiRepositoryImpl(
     ): AiResult<List<Flashcard>> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Gemini API key is not configured.")
+            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
         }
 
         try {
@@ -240,7 +240,7 @@ class AiRepositoryImpl(
     ): AiResult<List<QuizQuestion>> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Gemini API key is not configured.")
+            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
         }
 
         try {
@@ -288,7 +288,7 @@ class AiRepositoryImpl(
     ): AiResult<String> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Gemini API key is not configured.")
+            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
         }
 
         try {
@@ -416,33 +416,22 @@ class AiRepositoryImpl(
     private fun <T> mapErrorToAiResult(e: Exception): AiResult<T> {
         return when (e) {
             is UnknownHostException -> AiResult.Error(
-                "Couldn't connect right now. Please check your internet and try again.",
+                "Please check your internet connection.",
                 e
             )
             is SocketTimeoutException -> AiResult.Error(
-                "Lumen request timed out. Please try again in a moment.",
+                "Couldn't connect right now. Please try again.",
                 e
             )
             is IOException -> AiResult.Error(
-                "Network communication failed. Please check your connection.",
+                "Please check your internet connection.",
                 e
             )
             else -> {
-                val msg = e.message ?: ""
-                when {
-                    msg.contains("429") -> AiResult.Error(
-                        "Lumen is experiencing high demand. Please wait a moment and try again.",
-                        e
-                    )
-                    msg.contains("403") || msg.contains("API_KEY_INVALID") -> AiResult.Error(
-                        "Lumen service configuration error. Please try again later.",
-                        e
-                    )
-                    else -> AiResult.Error(
-                        "Something went wrong while processing that. Please try again.",
-                        e
-                    )
-                }
+                AiResult.Error(
+                    "Couldn't connect right now. Please try again.",
+                    e
+                )
             }
         }
     }
