@@ -4,10 +4,10 @@ import com.example.BuildConfig
 
 object AiConfig {
     /**
-     * Current supported Gemini models
+     * Gemini models
      */
-    const val MODEL_FLASH = "gemini-3.5-flash"
-    const val MODEL_PRO = "gemini-3.1-pro-preview"
+    const val MODEL_FLASH = "gemini-2.5-flash"
+    const val MODEL_PRO = "gemini-2.5-pro"
 
     /**
      * Default model for conversation, notes, flashcards, quizzes, study planner
@@ -20,12 +20,21 @@ object AiConfig {
     const val REASONING_MODEL = MODEL_PRO
 
     /**
-     * Read API key safely injected by Secrets plugin / BuildConfig
+     * Dynamic provider for user-entered API key stored securely on device
      */
+    var apiKeyProvider: () -> String = {
+        try {
+            BuildConfig.GEMINI_API_KEY.trim()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
     val apiKey: String
-        get() = BuildConfig.GEMINI_API_KEY.trim()
+        get() = apiKeyProvider().trim()
 
     fun isConfigured(): Boolean {
-        return apiKey.isNotEmpty() && apiKey != "MY_GEMINI_API_KEY"
+        val key = apiKey
+        return key.isNotEmpty() && key != "MY_GEMINI_API_KEY"
     }
 }

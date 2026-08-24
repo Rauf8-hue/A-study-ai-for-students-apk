@@ -1,7 +1,9 @@
 package com.example.di
 
 import android.content.Context
+import com.example.ai.AiConfig
 import com.example.data.local.LumenDatabase
+import com.example.data.local.SecurePreferences
 import com.example.data.remote.GeminiClient
 import com.example.data.repository.AiRepositoryImpl
 import com.example.data.repository.ChatRepositoryImpl
@@ -11,8 +13,11 @@ import com.example.domain.repository.AiRepository
 import com.example.domain.repository.ChatRepository
 import com.example.domain.repository.StudyRepository
 import com.example.domain.repository.VoiceRepository
+import com.example.ui.sound.LumenSoundSystem
 
 interface AppContainer {
+    val securePreferences: SecurePreferences
+    val soundSystem: LumenSoundSystem
     val aiRepository: AiRepository
     val chatRepository: ChatRepository
     val studyRepository: StudyRepository
@@ -20,6 +25,16 @@ interface AppContainer {
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
+
+    override val securePreferences: SecurePreferences by lazy {
+        SecurePreferences(context).also { prefs ->
+            AiConfig.apiKeyProvider = { prefs.getApiKey() }
+        }
+    }
+
+    override val soundSystem: LumenSoundSystem by lazy {
+        LumenSoundSystem(securePreferences)
+    }
 
     private val database: LumenDatabase by lazy {
         LumenDatabase.getDatabase(context)

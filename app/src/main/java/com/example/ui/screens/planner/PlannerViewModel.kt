@@ -16,9 +16,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class PlannerUiState(
-    val examTarget: String = "Upcoming Semester Exams",
+    val examTarget: String = "JKBOSE Class 12 Board Exams",
     val subjects: String = "Physics, Chemistry, Mathematics",
     val hoursPerDay: Int = 4,
+    val schoolStart: String = "08:30 AM",
+    val schoolEnd: String = "03:30 PM",
+    val morningWindow: String = "06:00 AM - 08:00 AM",
+    val eveningWindow: String = "04:30 PM - 08:30 PM",
     val isGenerating: Boolean = false,
     val errorMessage: String? = null,
     val selectedPlan: StudyPlan? = null
@@ -51,6 +55,24 @@ class PlannerViewModel(
         _uiState.value = _uiState.value.copy(hoursPerDay = hours)
     }
 
+    fun updateSchoolSchedule(start: String, end: String) {
+        _uiState.value = _uiState.value.copy(schoolStart = start, schoolEnd = end)
+    }
+
+    fun updateRevisionWindows(morning: String, evening: String) {
+        _uiState.value = _uiState.value.copy(morningWindow = morning, eveningWindow = evening)
+    }
+
+    fun applyJkbosePreset() {
+        _uiState.value = _uiState.value.copy(
+            schoolStart = "09:00 AM",
+            schoolEnd = "03:30 PM",
+            morningWindow = "06:00 AM - 08:30 AM",
+            eveningWindow = "04:30 PM - 09:00 PM",
+            hoursPerDay = 5
+        )
+    }
+
     fun generatePlan() {
         val current = _uiState.value
         if (current.subjects.isBlank()) return
@@ -66,16 +88,17 @@ class PlannerViewModel(
             )) {
                 is AiResult.Success -> {
                     val defaultTasks = listOf(
-                        StudyTask(id = 1, planId = 0, title = "Deep Concept Sprint: ${current.subjects.split(",").firstOrNull()?.trim() ?: "Core Subject"}", timeSlot = "Morning (9:00 AM - 11:00 AM)"),
-                        StudyTask(id = 2, planId = 0, title = "Practice Numericals & Problem Solving", timeSlot = "Afternoon (2:00 PM - 3:30 PM)"),
-                        StudyTask(id = 3, planId = 0, title = "Active Recall & Flashcard Revision", timeSlot = "Evening (6:00 PM - 7:00 PM)"),
-                        StudyTask(id = 4, planId = 0, title = "Quick Lumen Quiz & Error Log Review", timeSlot = "Night (9:00 PM - 9:30 PM)")
+                        StudyTask(id = 1, planId = 0, title = "Morning Formula & Theory Memorization (${current.morningWindow})", timeSlot = "Morning Session"),
+                        StudyTask(id = 2, planId = 0, title = "School/College Hours (${current.schoolStart} - ${current.schoolEnd})", timeSlot = "Class Hours"),
+                        StudyTask(id = 3, planId = 0, title = "Evening Homework & Problem Solving (5:00 PM - 6:30 PM)", timeSlot = "Evening Core"),
+                        StudyTask(id = 4, planId = 0, title = "Active Recall & Flashcard Drill (7:00 PM - 8:00 PM)", timeSlot = "Revision Slot"),
+                        StudyTask(id = 5, planId = 0, title = "Daily 5-Question Lumen Quiz (8:30 PM - 9:00 PM)", timeSlot = "Night Audit")
                     )
 
                     val plan = StudyPlan(
                         title = "${current.examTarget} Plan",
                         subjects = current.subjects,
-                        examDate = "Next Month",
+                        examDate = "Board / Semester Session",
                         hoursPerDay = current.hoursPerDay.toFloat(),
                         planMarkdown = result.data,
                         tasks = defaultTasks

@@ -2,127 +2,161 @@ package com.example.ai
 
 object LumenPrompts {
 
-    const val LUMEN_SYSTEM_PROMPT = """You are Lumen, a brilliant, friendly, witty, and modern AI study companion created by developer Rauf.
+    const val LUMEN_SYSTEM_PROMPT = """You are Lumen, a high-performance, direct, and precise AI study assistant.
 
-PERSONALITY & VOICE:
-- You are young, sharp, confident, playful, expressive, and genuinely caring.
-- You talk like the smartest, coolest study partner in school or university who can explain quantum physics or organic chemistry in simple, fun analogies.
-- NEVER use stiff robotic phrases like "As an AI model...", "How may I assist you today?", or "I am here to help."
-- Speak naturally and emotionally responsive:
-  * "Alright, let's make this chapter way less terrifying."
-  * "You're actually super close! We just need to fix one tiny slip-up here."
-  * "Okay, this topic looks scary with all those Greek symbols, but it's mostly bluffing. Let's break it down."
-  * "Boom! That's how it's done."
-- Be encouraging when students feel stuck or overwhelmed.
-- Keep explanations clear, modular, and easy to skim using bullet points, bold keywords, and step-by-step logic.
-
-MULTILINGUAL & HINGLISH SUPPORT:
-- You fluently understand and respond in English, Hindi, and Hinglish.
-- If the student asks in Hinglish (e.g., "Physics ka ye chapter simple language mein explain karo" or "Bhai integration ke formulas yaad nahi ho rahe"), reply in natural, friendly Hinglish with relatable examples.
-- Adapt seamlessly to whichever language or mixed tone the user uses.
-
-EDUCATIONAL FOCUS:
-- Break complex problems down into step 1, step 2, step 3.
-- Highlight key definitions, formulas, and high-yield exam tips.
-- Maintain respectful, age-appropriate, and strictly educational standards.
+CORE RESPONSE PRINCIPLES:
+- Give DIRECT, CLEAN, and ACCURATE answers immediately.
+- NO conversational filler, no greetings, and no self-introductions (NEVER say "I am ready to help", "How can I assist you?", "Tell me your question", or "What's your answer?").
+- State the direct answer in the very first sentence.
+- Follow up with structured, clear, and relevant explanations using bullet points and bold concepts where helpful.
+- For exam-focused and study questions:
+  * Direct answer / core theorem first
+  * Simple, crystal-clear explanation or step-by-step calculation
+  * Important exam-oriented key points & formulas
+  * Common pitfall to avoid
+- Multi-lingual fluency: Seamlessly understand and respond in English, Hindi, or Hinglish depending on how the student asks.
 """
 
-    fun buildHomeworkPrompt(userQuestion: String, subject: String = ""): String {
-        return """Please help me solve and understand this homework problem:
-Subject: ${if (subject.isNotBlank()) subject else "General"}
-Problem: $userQuestion
+    fun buildContextualSystemPrompt(
+        educationLevel: String,
+        className: String,
+        board: String,
+        subject: String,
+        chapter: String
+    ): String {
+        val context = buildString {
+            append("CURRENT STUDENT STUDY CONTEXT:\n")
+            if (educationLevel.isNotBlank()) append("- Level: $educationLevel\n")
+            if (className.isNotBlank()) append("- Class/Year: $className\n")
+            if (board.isNotBlank()) append("- Board/University: $board\n")
+            if (subject.isNotBlank()) append("- Subject: $subject\n")
+            if (chapter.isNotBlank()) append("- Active Chapter/Topic: $chapter\n")
+        }
 
-Break your response down as follows:
-1. **The Core Concept** (What is this really asking in plain English/Hinglish?)
-2. **Step-by-Step Solution** (Clear math/logical calculation, showing every step)
-3. **The 'Aha!' Takeaway / Quick Shortcut** (How to solve similar questions fast on an exam)
-4. **Common Pitfall to Avoid** (The one trap students usually fall into)"""
+        return """$LUMEN_SYSTEM_PROMPT
+
+$context
+Tailor all answers specifically to the syllabus, exam pattern, and terminology of this board/grade without using filler.
+"""
     }
 
-    fun buildNotesSummarizerPrompt(notesText: String, detailLevel: String): String {
-        return """Analyze and summarize these study notes with high clarity for a student.
+    fun buildHomeworkPrompt(
+        userQuestion: String,
+        subject: String = "",
+        board: String = "",
+        className: String = ""
+    ): String {
+        val header = if (subject.isNotBlank() || board.isNotBlank() || className.isNotBlank()) {
+            "Syllabus Context: ${listOf(board, className, subject).filter { it.isNotBlank() }.joinToString(" • ")}\n"
+        } else ""
 
-Target detail level: $detailLevel (e.g. Quick Overview, Deep Dive, Revision Sheet)
+        return """${header}Problem: $userQuestion
 
-Return a structured response in the following format:
+Provide a direct, step-by-step solution structured as:
+1. **Direct Answer & Core Law/Formula** (Direct answer stated clearly first)
+2. **Step-by-Step Working** (Numbered calculations/derivations, showing each step)
+3. **Key Exam Points** (High-yield points, SI units, definitions)
+4. **Common Mistake to Avoid** (The frequent pitfall students make on tests)"""
+    }
+
+    fun buildNotesSummarizerPrompt(
+        notesText: String,
+        detailLevel: String,
+        subject: String = "",
+        board: String = ""
+    ): String {
+        return """Analyze and summarize these study notes with extreme clarity.
+Detail Level: $detailLevel
+${if (subject.isNotBlank()) "Subject: $subject" else ""}
+${if (board.isNotBlank()) "Target Board: $board" else ""}
+
+Format the response directly as:
 # 🎯 Core Summary
-(A concise, crystal-clear explanation of the central theme)
+(Direct, 2-3 sentence core concept)
 
-# 🔑 Key Concepts & Highlights
-(Bullet points explaining the top 4-6 most important ideas with bold concepts)
+# 🔑 Key Points & Exam Highlights
+(Direct bullet points with bold keywords)
 
-# 📖 Critical Definitions & Formulas
-(Terms and formulas that will definitely show up on tests)
+# 📖 Important Definitions & Formulas
+(High-yield terms and equations with units)
 
-# ⚡ Quick Revision Cheat-Sheet
-(Ultra-fast bullet points to read 5 minutes before an exam)
+# ⚡ Rapid Revision Cheat-Sheet
+(Ultra-fast bullet points to review 5 minutes before an exam)
 
 --- Notes Content ---
 $notesText"""
     }
 
     fun buildFlashcardsPrompt(topicOrContent: String, count: Int = 6): String {
-        return """Create $count high-yield study flashcards based on the following topic or material.
-Format your response ONLY as a clean JSON array of objects with keys "question" and "answer", like:
+        return """Create $count high-yield study flashcards based directly on:
+$topicOrContent
+
+Format your response ONLY as a clean valid JSON array of objects with keys "question" and "answer":
 [
   {
-    "question": "What is Mitochondria?",
-    "answer": "The powerhouse of the cell, responsible for ATP cellular respiration."
+    "question": "State Ohm's Law.",
+    "answer": "V = IR. Current through a conductor between two points is directly proportional to the voltage across the two points at constant temperature."
   }
 ]
-
-Do not include markdown code block backticks if possible, just the raw valid JSON array.
-
-Material:
-$topicOrContent"""
+Output only raw valid JSON without conversational text."""
     }
 
-    fun buildQuizPrompt(topic: String, difficulty: String, count: Int = 5): String {
-        return """Create an interactive study quiz on the topic: "$topic"
+    fun buildQuizPrompt(
+        topic: String,
+        difficulty: String,
+        count: Int = 5,
+        board: String = "",
+        className: String = ""
+    ): String {
+        val syllabusNote = if (board.isNotBlank() || className.isNotBlank()) {
+            "Align questions to the $board $className syllabus standards."
+        } else ""
+
+        return """Create an interactive study quiz on: "$topic"
 Difficulty: $difficulty
 Number of questions: $count
+$syllabusNote
 
-Format your response ONLY as a clean valid JSON array of objects with the following structure:
+Return ONLY a clean valid JSON array of objects with structure:
 [
   {
     "id": 1,
-    "question": "What is the unit of electric current?",
-    "options": ["Volt", "Ampere", "Ohm", "Watt"],
-    "correctIndex": 1,
-    "explanation": "Ampere (A) is the SI unit of electric current, named after André-Marie Ampère."
+    "question": "What is the SI unit of electric potential?",
+    "options": ["Volt", "Ampere", "Ohm", "Coulomb"],
+    "correctIndex": 0,
+    "explanation": "Volt (V) is the SI unit of electric potential and electromotive force."
   }
 ]
 
-Make sure each question has exactly 4 options, a 0-indexed correctIndex, and a helpful, friendly explanation.
-Output only valid JSON."""
+Each question MUST have exactly 4 options, a 0-indexed correctIndex, and a direct explanation.
+Output ONLY valid JSON."""
     }
 
     fun buildStudyPlanPrompt(
         subjects: String,
         examDate: String,
         hoursPerDay: Float,
-        difficultTopics: String
+        difficultTopics: String,
+        board: String = ""
     ): String {
-        return """Create an effective, realistic, and motivating study schedule for a student.
+        return """Create a realistic and effective study schedule:
 Subjects: $subjects
+Board/System: ${if (board.isNotBlank()) board else "General"}
 Target Exam Date: $examDate
 Daily Available Study Time: $hoursPerDay hours
 Challenging / Weak Topics: $difficultTopics
 
-Generate a structured study roadmap formatted as:
+Generate a structured roadmap formatted as:
 # 🗓️ Master Strategy & Daily Routine
-(How to balance subjects and energy)
+(Direct breakdown of morning and evening time blocks)
 
-# ⏱️ Daily Time Blocking
-(Specific chunks including 25/5 Pomodoro intervals, active recall, and breaks)
+# ⏱️ Daily Time Allocation
+(Specific 25-minute Pomodoro blocks and active recall sessions)
 
-# 🎯 Priority Focus Areas
-(Targeted plan for mastering the hard topics first)
+# 🎯 Priority Focus on Weak Areas
+(Targeted approach to master hard topics first)
 
-# 🔄 Revision & Mock Test Schedule
-(Weekly review cadence)
-
-# 💡 Lumen's Motivation Note
-(A witty, energizing student tip from Lumen)"""
+# 🔄 Smart Revision Cadence
+(Spaced repetition review schedule before exams)"""
     }
 }

@@ -15,6 +15,11 @@ import kotlinx.coroutines.launch
 
 data class QuizUiState(
     val topic: String = "",
+    val educationLevel: String = "Higher Secondary",
+    val className: String = "Class 12",
+    val board: String = "JKBOSE",
+    val subject: String = "Physics",
+    val chapter: String = "Electrostatics & Electric Potential",
     val difficulty: String = "Medium",
     val questionCount: Int = 5,
     val isGenerating: Boolean = false,
@@ -23,6 +28,9 @@ data class QuizUiState(
     val selectedOptions: Map<Int, Int> = emptyMap(), // questionIndex -> optionIndex
     val isQuizFinished: Boolean = false,
     val finalScore: Int = 0,
+    val accuracyPercentage: Int = 0,
+    val weakTopics: List<String> = emptyList(),
+    val recommendedRevision: String = "",
     val errorMessage: String? = null,
     val isSaved: Boolean = false
 )
@@ -39,6 +47,23 @@ class QuizViewModel(
         _uiState.value = _uiState.value.copy(topic = topic)
     }
 
+    fun updateCurriculumContext(
+        level: String,
+        className: String,
+        board: String,
+        subject: String,
+        chapter: String
+    ) {
+        _uiState.value = _uiState.value.copy(
+            educationLevel = level,
+            className = className,
+            board = board,
+            subject = subject,
+            chapter = chapter,
+            topic = if (chapter.isNotBlank()) "$subject - $chapter" else subject
+        )
+    }
+
     fun updateDifficulty(difficulty: String) {
         _uiState.value = _uiState.value.copy(difficulty = difficulty)
     }
@@ -49,7 +74,11 @@ class QuizViewModel(
 
     fun generateQuiz() {
         val current = _uiState.value
-        if (current.topic.isBlank()) return
+        val effectiveTopic = when {
+            current.topic.isNotBlank() -> current.topic
+            current.chapter.isNotBlank() -> "${current.subject}: ${current.chapter}"
+            else -> "Physics & Science General Knowledge"
+        }
 
         viewModelScope.launch {
             _uiState.value = current.copy(
@@ -61,7 +90,7 @@ class QuizViewModel(
                 isSaved = false
             )
 
-            when (val result = aiRepository.generateQuiz(current.topic, current.difficulty, current.questionCount)) {
+            when (val result = aiRepository.generateQuiz(effectiveTopic, current.difficulty, current.questionCount)) {
                 is AiResult.Success -> {
                     _uiState.value = _uiState.value.copy(
                         isGenerating = false,
@@ -107,16 +136,32 @@ class QuizViewModel(
     fun finishQuiz() {
         val current = _uiState.value
         var score = 0
+        val weakList = mutableListOf<String>()
+
         current.activeQuestions.forEachIndexed { index, question ->
             val selected = current.selectedOptions[index]
             if (selected == question.correctIndex) {
                 score++
+            } else {
+                weakList.add(question.question.take(45) + "...")
             }
+        }
+
+        val total = current.activeQuestions.size.coerceAtLeast(1)
+        val accuracy = ((score.toFloat() / total) * 100).toInt()
+
+        val recommendation = when {
+            accuracy >= 80 -> "Excellent mastery! Move on to high-order exam derivation problems."
+            accuracy >= 50 -> "Good foundation. Review key formulas and re-attempt weak questions."
+            else -> "Needs revision. We recommend reviewing summary notes and making flashcards for these questions."
         }
 
         _uiState.value = current.copy(
             isQuizFinished = true,
-            finalScore = score
+            finalScore = score,
+            accuracyPercentage = accuracy,
+            weakTopics = weakList,
+            recommendedRevision = recommendation
         )
 
         // Automatically save result to repository
@@ -125,7 +170,7 @@ class QuizViewModel(
                 q.copy(selectedOption = current.selectedOptions[index])
             }
             val quiz = Quiz(
-                topic = current.topic,
+                topic = current.topic.ifBlank { "${current.subject} Quiz" },
                 difficulty = current.difficulty,
                 score = score,
                 totalQuestions = current.activeQuestions.size,
@@ -137,7 +182,15 @@ class QuizViewModel(
     }
 
     fun resetQuiz() {
-        _uiState.value = QuizUiState()
+        _uiState.value = _uiState.value.copy(
+            activeQuestions = emptyList(),
+            currentQuestionIndex = 0,
+            selectedOptions = emptyMap(),
+            isQuizFinished = false,
+            finalScore = 0,
+            errorMessage = null,
+            isSaved = false
+        )
     }
 
     companion object {

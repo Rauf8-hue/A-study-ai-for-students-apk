@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,9 +24,10 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Style
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -48,11 +51,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.components.LumenSectionHeader
 import com.example.ui.components.LumenTopBar
 import com.example.ui.theme.LumenCyan
+import com.example.ui.theme.LumenError
 import com.example.ui.theme.LumenGold
 import com.example.ui.theme.LumenIndigo
 import com.example.ui.theme.LumenPurple
 import com.example.ui.theme.LumenSuccess
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProgressScreen(
     viewModel: ProgressViewModel,
@@ -73,10 +78,12 @@ fun ProgressScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Streak Card
+            // AI Student Progress Tier Banner
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("student_mastery_card"),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -91,61 +98,67 @@ fun ProgressScreen(
                             .fillMaxWidth()
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(LumenGold.copy(alpha = 0.1f), LumenPurple.copy(alpha = 0.15f))
+                                    listOf(LumenGold.copy(alpha = 0.15f), LumenPurple.copy(alpha = 0.12f))
                                 )
                             )
                             .padding(20.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                Text(
-                                    text = "STUDY STREAK",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.5.sp,
-                                        color = LumenGold
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "AI STUDENT PROGRESS LEVEL",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 1.5.sp,
+                                            color = LumenGold
+                                        )
                                     )
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "${state.profile.streakDays} Days 🔥",
-                                    style = MaterialTheme.typography.headlineLarge.copy(
-                                        fontWeight = FontWeight.Black,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "${state.masteryLevel.badge} ${state.masteryLevel.title}",
+                                        style = MaterialTheme.typography.headlineMedium.copy(
+                                            fontWeight = FontWeight.Black,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                     )
-                                )
-                                Text(
-                                    text = "Consistency unlocks long-term concept recall.",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = LumenGold.copy(alpha = 0.2f),
+                                    border = BorderStroke(1.dp, LumenGold)
+                                ) {
+                                    Text(
+                                        text = "${state.averageQuizScorePercent}% Accuracy",
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = LumenGold
+                                        )
                                     )
-                                )
+                                }
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .size(60.dp)
-                                    .clip(CircleShape)
-                                    .background(LumenGold.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Bolt,
-                                    contentDescription = null,
-                                    tint = LumenGold,
-                                    modifier = Modifier.size(36.dp)
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Text(
+                                text = state.motivationalFeedback,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    lineHeight = 20.sp
                                 )
-                            }
+                            )
                         }
                     }
                 }
             }
 
-            // Weekly Target Progress
+            // Streak Card
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -155,56 +168,59 @@ fun ProgressScreen(
                     ),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
                             Text(
-                                text = "Weekly Study Target",
-                                style = MaterialTheme.typography.titleMedium.copy(
+                                text = "STUDY STREAK",
+                                style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
+                                    color = LumenGold
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "${state.profile.streakDays} Days 🔥",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Black,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             )
                             Text(
-                                text = "${state.profile.dailyStudyGoalMinutes} min/day goal",
+                                text = "Daily active study preserves maximum retention",
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    color = LumenCyan,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 11.sp
                                 )
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        LinearProgressIndicator(
-                            progress = { state.weeklyGoalProgress },
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = LumenCyan,
-                            trackColor = MaterialTheme.colorScheme.surface
-                        )
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Text(
-                            text = "${(state.weeklyGoalProgress * 100).toInt()}% completed this week",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(LumenGold.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Bolt,
+                                contentDescription = null,
+                                tint = LumenGold,
+                                modifier = Modifier.size(30.dp)
                             )
-                        )
+                        }
                     }
                 }
             }
 
-            // Analytics Metrics Grid
+            // Learning Metrics Grid
             item {
-                LumenSectionHeader(title = "Learning Metrics")
+                LumenSectionHeader(title = "Diagnostic Metrics")
             }
 
             item {
@@ -213,9 +229,9 @@ fun ProgressScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     MetricCard(
-                        title = "Quiz Accuracy",
-                        value = "${state.averageQuizScorePercent}%",
-                        sub = "Overall Mastery",
+                        title = "Quizzes Taken",
+                        value = "${state.totalQuizzesCompleted}",
+                        sub = "${state.totalQuestionsAnswered} Questions",
                         icon = Icons.Default.Quiz,
                         tint = LumenSuccess,
                         modifier = Modifier.weight(1f)
@@ -239,7 +255,7 @@ fun ProgressScreen(
                     MetricCard(
                         title = "Summaries",
                         value = "${state.profile.totalNotesSummarized}",
-                        sub = "Concepts Distilled",
+                        sub = "Core Formulas",
                         icon = Icons.Default.MenuBook,
                         tint = LumenCyan,
                         modifier = Modifier.weight(1f)
@@ -247,7 +263,7 @@ fun ProgressScreen(
                     MetricCard(
                         title = "Doubt Sessions",
                         value = "${state.profile.totalQuestionsAsked}",
-                        sub = "Questions Asked",
+                        sub = "Instant Solutions",
                         icon = Icons.Default.AutoAwesome,
                         tint = LumenPurple,
                         modifier = Modifier.weight(1f)
@@ -255,43 +271,86 @@ fun ProgressScreen(
                 }
             }
 
-            // AI Study Advice
+            // Strong vs Weak Topics
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    ),
-                    border = BorderStroke(1.dp, LumenGold.copy(alpha = 0.35f))
+                    )
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = LumenGold,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Lumen's Weekly Recommendation",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = LumenGold
-                                )
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
                         Text(
-                            text = "Your consistency is solid! To maximize score retention before exam week, schedule a 10-question mixed quiz in your weakest subject every 3 days. Active testing is 2x more effective than passive re-reading.",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                lineHeight = 20.sp
+                            text = "Subject & Topic Mastery Breakdown",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         )
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Text(
+                            text = "Strong Concepts (High Confidence)",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = LumenSuccess,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            state.strongTopics.forEach { topic ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = LumenSuccess.copy(alpha = 0.12f),
+                                    border = BorderStroke(1.dp, LumenSuccess.copy(alpha = 0.3f))
+                                ) {
+                                    Text(
+                                        text = topic,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = LumenSuccess,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Text(
+                            text = "Recommended for Immediate Review",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = LumenError,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            state.weakTopics.forEach { topic ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = LumenError.copy(alpha = 0.12f),
+                                    border = BorderStroke(1.dp, LumenError.copy(alpha = 0.3f))
+                                ) {
+                                    Text(
+                                        text = topic,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = LumenError,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

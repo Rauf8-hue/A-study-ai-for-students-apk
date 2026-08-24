@@ -28,8 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -104,22 +102,40 @@ fun VoiceDialog(
                 onStatusUpdate = { statusText = it }
             )
         } else {
-            statusText = "Microphone permission is required for Voice Mode."
-            Toast.makeText(context, "Microphone permission denied", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Microphone permission is required for voice query", Toast.LENGTH_SHORT).show()
         }
     }
 
     DisposableEffect(Unit) {
         onDispose {
             voiceRepository.stopListening()
-            voiceRepository.stopSpeaking()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val hasPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasPermission) {
+            startListeningFlow(
+                voiceRepository = voiceRepository,
+                aiRepository = aiRepository,
+                scope = scope,
+                onStateUpdate = { voiceState = it },
+                onQueryUpdate = { spokenQuery = it },
+                onAnswerUpdate = { aiAnswer = it },
+                onStatusUpdate = { statusText = it }
+            )
+        } else {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
     Dialog(
         onDismissRequest = {
             voiceRepository.stopListening()
-            voiceRepository.stopSpeaking()
             onDismiss()
         },
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -127,259 +143,189 @@ fun VoiceDialog(
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .testTag("voice_assistant_dialog"),
+                .background(LumenDarkBackground)
+                .testTag("voice_dialog_surface"),
             color = LumenDarkBackground
         ) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(24.dp)
             ) {
-                // Top header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                // Close button top right
+                IconButton(
+                    onClick = {
+                        voiceRepository.stopListening()
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .testTag("close_voice_button")
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close Voice Assistant",
+                        tint = Color.White
+                    )
+                }
+
+                // Main Voice Content
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 40.dp, bottom = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // Top: Title and status
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "LUMEN VOICE",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 2.sp,
-                                color = LumenGold
+                            text = "Lumen Voice Query",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
                             )
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = when (voiceState) {
+                                    VoiceState.LISTENING -> LumenCyan
+                                    VoiceState.PROCESSING -> LumenGold
+                                    VoiceState.ERROR -> LumenError
+                                    else -> Color.White.copy(alpha = 0.7f)
+                                },
+                                textAlign = TextAlign.Center
+                            ),
+                            modifier = Modifier.padding(horizontal = 24.dp)
                         )
                     }
 
-                    IconButton(
-                        onClick = {
-                            voiceRepository.stopListening()
-                            voiceRepository.stopSpeaking()
-                            onDismiss()
-                        },
+                    // Middle: Animated Lumen Orb / Response Card
+                    Box(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(30.dp))
-
-                // Animated Interactive Lumen Orb
-                Box(
-                    modifier = Modifier
-                        .size(180.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            if (voiceState == VoiceState.SPEAKING) {
-                                voiceRepository.stopSpeaking()
-                                voiceState = VoiceState.IDLE
-                                statusText = "Paused. Tap mic to ask again."
-                            } else if (voiceState == VoiceState.LISTENING) {
-                                voiceRepository.stopListening()
-                                voiceState = VoiceState.IDLE
-                                statusText = "Cancelled. Tap to speak."
-                            } else {
-                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                    startListeningFlow(
-                                        voiceRepository = voiceRepository,
-                                        aiRepository = aiRepository,
-                                        scope = scope,
-                                        onStateUpdate = { voiceState = it },
-                                        onQueryUpdate = { spokenQuery = it },
-                                        onAnswerUpdate = { aiAnswer = it },
-                                        onStatusUpdate = { statusText = it }
-                                    )
-                                } else {
-                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                }
-                            }
-                        }
-                        .testTag("voice_interactive_orb"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LumenOrb(
-                        size = 180.dp,
-                        state = voiceState,
-                        isThinking = voiceState == VoiceState.PROCESSING
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Voice State Badge
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = when (voiceState) {
-                        VoiceState.LISTENING -> LumenCyan.copy(alpha = 0.2f)
-                        VoiceState.PROCESSING -> LumenGold.copy(alpha = 0.2f)
-                        VoiceState.SPEAKING -> LumenSuccess.copy(alpha = 0.2f)
-                        VoiceState.ERROR -> LumenError.copy(alpha = 0.2f)
-                        else -> MaterialTheme.colorScheme.surfaceVariant
-                    }
-                ) {
-                    Text(
-                        text = when (voiceState) {
-                            VoiceState.LISTENING -> "Listening to your question..."
-                            VoiceState.PROCESSING -> "Synthesizing answer..."
-                            VoiceState.SPEAKING -> "Lumen is speaking..."
-                            VoiceState.ERROR -> "Voice Error"
-                            else -> "Ready to Listen"
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = when (voiceState) {
-                                VoiceState.LISTENING -> LumenCyan
-                                VoiceState.PROCESSING -> LumenGold
-                                VoiceState.SPEAKING -> LumenSuccess
-                                VoiceState.ERROR -> LumenError
-                                else -> MaterialTheme.colorScheme.onSurface
-                            }
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Status text
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    ),
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Content Output Area
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    ),
-                    border = BorderStroke(1.dp, LumenGold.copy(alpha = 0.3f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        if (spokenQuery.isNotBlank()) {
-                            Text(
-                                text = "You asked:",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = LumenCyan
-                                )
-                            )
-                            Text(
-                                text = "\"$spokenQuery\"",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-
                         if (aiAnswer.isNotBlank()) {
-                            Text(
-                                text = "Lumen:",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = LumenGold
+                            // Show AI Text Response Card (Text only, no audio output)
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    Brush.linearGradient(listOf(LumenCyan, LumenIndigo))
                                 )
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            MarkdownText(
-                                markdown = aiAnswer,
-                                textColor = MaterialTheme.colorScheme.onSurface
-                            )
-                        } else if (spokenQuery.isBlank()) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "Ask any doubt in English, Hindi, or Hinglish.\n\ne.g. \"Explain Bernoulli's Principle in simple words\"\n\"Newton ke teeno laws short mein samjhao\"",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                        lineHeight = 22.sp
-                                    )
+                                Column(modifier = Modifier.padding(20.dp)) {
+                                    if (spokenQuery.isNotBlank()) {
+                                        Text(
+                                            text = "“$spokenQuery”",
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                color = LumenGold
+                                            )
+                                        )
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                    }
+
+                                    MarkdownText(markdown = aiAnswer)
+                                }
+                            }
+                        } else {
+                            // Pulsing interactive Orb
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                LumenOrb(
+                                    isThinking = voiceState == VoiceState.PROCESSING,
+                                    isSpeaking = false,
+                                    size = 180.dp,
+                                    modifier = Modifier.clickable {
+                                        if (voiceState == VoiceState.IDLE || voiceState == VoiceState.ERROR) {
+                                            startListeningFlow(
+                                                voiceRepository = voiceRepository,
+                                                aiRepository = aiRepository,
+                                                scope = scope,
+                                                onStateUpdate = { voiceState = it },
+                                                onQueryUpdate = { spokenQuery = it },
+                                                onAnswerUpdate = { aiAnswer = it },
+                                                onStatusUpdate = { statusText = it }
+                                            )
+                                        }
+                                    }
                                 )
+
+                                if (spokenQuery.isNotBlank() && aiAnswer.isBlank()) {
+                                    Spacer(modifier = Modifier.height(20.dp))
+                                    Text(
+                                        text = "“$spokenQuery”",
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            color = Color.White,
+                                            fontWeight = FontWeight.SemiBold,
+                                            textAlign = TextAlign.Center
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 24.dp)
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Bottom Mic Action Button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            if (voiceState == VoiceState.SPEAKING) {
-                                voiceRepository.stopSpeaking()
-                                voiceState = VoiceState.IDLE
-                            } else {
-                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                    startListeningFlow(
-                                        voiceRepository = voiceRepository,
-                                        aiRepository = aiRepository,
-                                        scope = scope,
-                                        onStateUpdate = { voiceState = it },
-                                        onQueryUpdate = { spokenQuery = it },
-                                        onAnswerUpdate = { aiAnswer = it },
-                                        onStatusUpdate = { statusText = it }
-                                    )
-                                } else {
-                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (voiceState == VoiceState.LISTENING) LumenCyan else LumenGold
-                        ),
-                        modifier = Modifier
-                            .height(52.dp)
-                            .testTag("voice_start_speaking_button")
+                    // Bottom: Control Buttons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = if (voiceState == VoiceState.SPEAKING) Icons.Default.VolumeOff else Icons.Default.Mic,
-                            contentDescription = null,
-                            tint = Color.Black,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (voiceState == VoiceState.LISTENING) "Listening..."
-                            else if (voiceState == VoiceState.SPEAKING) "Stop Voice"
-                            else "Tap to Speak",
-                            color = Color.Black,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
+                        // Mic Toggle Button
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when (voiceState) {
+                                        VoiceState.LISTENING -> LumenCyan
+                                        VoiceState.PROCESSING -> LumenGold
+                                        else -> LumenPurple
+                                    }
+                                )
+                                .clickable {
+                                    if (voiceState == VoiceState.LISTENING) {
+                                        voiceRepository.stopListening()
+                                        voiceState = VoiceState.IDLE
+                                        statusText = "Listening paused. Tap to ask another question."
+                                    } else {
+                                        startListeningFlow(
+                                            voiceRepository = voiceRepository,
+                                            aiRepository = aiRepository,
+                                            scope = scope,
+                                            onStateUpdate = { voiceState = it },
+                                            onQueryUpdate = { spokenQuery = it },
+                                            onAnswerUpdate = { aiAnswer = it },
+                                            onStatusUpdate = { statusText = it }
+                                        )
+                                    }
+                                }
+                                .testTag("mic_toggle_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (voiceState == VoiceState.LISTENING) Icons.Default.Mic else Icons.Default.MicOff,
+                                contentDescription = "Microphone",
+                                tint = Color.Black,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -397,30 +343,25 @@ private fun startListeningFlow(
     onStatusUpdate: (String) -> Unit
 ) {
     onStateUpdate(VoiceState.LISTENING)
-    onStatusUpdate("Listening... speak your doubt clearly")
+    onStatusUpdate("Listening... speak your question clearly.")
+    onAnswerUpdate("")
 
     voiceRepository.startListening(
         onResult = { spokenText ->
             onQueryUpdate(spokenText)
             onStateUpdate(VoiceState.PROCESSING)
-            onStatusUpdate("Synthesizing answer with Gemini...")
+            onStatusUpdate("Lumen is preparing a direct explanation...")
 
             scope.launch {
-                when (val result = aiRepository.generateChatReply(emptyList(), spokenText, null)) {
+                when (val result = aiRepository.sendMessage(spokenText, emptyList())) {
                     is AiResult.Success -> {
                         onAnswerUpdate(result.data)
-                        onStateUpdate(VoiceState.SPEAKING)
-                        onStatusUpdate("Speaking response...")
-
-                        voiceRepository.speak(result.data) {
-                            onStateUpdate(VoiceState.IDLE)
-                            onStatusUpdate("Finished speaking. Tap mic to ask follow-up.")
-                        }
+                        onStateUpdate(VoiceState.IDLE)
+                        onStatusUpdate("Direct answer ready below.")
                     }
                     is AiResult.Error -> {
                         onStateUpdate(VoiceState.ERROR)
-                        onStatusUpdate(result.message)
-                        onAnswerUpdate(result.message)
+                        onStatusUpdate("Error: ${result.message}")
                     }
                     AiResult.Loading -> {}
                 }

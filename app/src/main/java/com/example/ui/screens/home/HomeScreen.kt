@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,12 +24,15 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -55,6 +57,8 @@ import com.example.ui.components.LumenOrb
 import com.example.ui.components.LumenSectionHeader
 import com.example.ui.components.QuickActionCard
 import com.example.ui.components.StatPill
+import com.example.ui.sound.LumenSoundSystem
+import com.example.ui.sound.SoundType
 import com.example.ui.theme.LumenBlue
 import com.example.ui.theme.LumenCyan
 import com.example.ui.theme.LumenGold
@@ -66,7 +70,9 @@ import com.example.ui.theme.LumenViolet
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    soundSystem: LumenSoundSystem,
     onNavigateToChat: () -> Unit,
+    onNavigateToStudy: () -> Unit,
     onNavigateToHomework: () -> Unit,
     onNavigateToNotes: () -> Unit,
     onNavigateToFlashcards: () -> Unit,
@@ -89,8 +95,14 @@ fun HomeScreen(
             HeroBanner(
                 userName = state.profile.name,
                 streak = state.profile.streakDays,
-                onAskLumenClick = onNavigateToChat,
-                onVoiceClick = onNavigateToVoice
+                onAskLumenClick = {
+                    soundSystem.play(SoundType.BUTTON_TAP)
+                    onNavigateToChat()
+                },
+                onVoiceClick = {
+                    soundSystem.play(SoundType.VOICE_LISTENING_START)
+                    onNavigateToVoice()
+                }
             )
         }
 
@@ -131,6 +143,96 @@ fun HomeScreen(
             }
         }
 
+        // Dedicated AI Study Mode Banner (5-step configuration)
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable {
+                        soundSystem.play(SoundType.STUDY_MODE_ENTER)
+                        onNavigateToStudy()
+                    }
+                    .testTag("action_study_mode_banner"),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                border = BorderStroke(
+                    1.5.dp,
+                    Brush.linearGradient(listOf(LumenGold, LumenCyan))
+                )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(LumenGold.copy(alpha = 0.12f), LumenCyan.copy(alpha = 0.1f))
+                            )
+                        )
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(CircleShape)
+                                    .background(LumenGold.copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.School,
+                                    contentDescription = null,
+                                    tint = LumenGold,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "AI Study Mode",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Black,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                )
+                                Text(
+                                    text = "Curriculum-tailored quizzes, notes & flashcards",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = LumenCyan
+                                    )
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = LumenGold,
+                            modifier = Modifier.padding(start = 8.dp)
+                        ) {
+                            Text(
+                                text = "Launch",
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Daily Motivation Tip from Lumen
         item {
             DailyTipCard(tip = state.dailyTip)
@@ -151,7 +253,10 @@ fun HomeScreen(
                 icon = Icons.Default.CameraAlt,
                 iconColor = LumenCyan,
                 gradientColors = listOf(LumenCyan, LumenBlue),
-                onClick = onNavigateToHomework,
+                onClick = {
+                    soundSystem.play(SoundType.BUTTON_TAP)
+                    onNavigateToHomework()
+                },
                 testTag = "action_homework_solver"
             )
         }
@@ -163,7 +268,10 @@ fun HomeScreen(
                 icon = Icons.Default.MenuBook,
                 iconColor = LumenGold,
                 gradientColors = listOf(LumenGold, LumenIndigo),
-                onClick = onNavigateToNotes,
+                onClick = {
+                    soundSystem.play(SoundType.BUTTON_TAP)
+                    onNavigateToNotes()
+                },
                 testTag = "action_notes_summarizer"
             )
         }
@@ -175,7 +283,10 @@ fun HomeScreen(
                 icon = Icons.Default.Style,
                 iconColor = LumenViolet,
                 gradientColors = listOf(LumenViolet, LumenPurple),
-                onClick = onNavigateToFlashcards,
+                onClick = {
+                    soundSystem.play(SoundType.BUTTON_TAP)
+                    onNavigateToFlashcards()
+                },
                 testTag = "action_flashcards"
             )
         }
@@ -187,19 +298,25 @@ fun HomeScreen(
                 icon = Icons.Default.Quiz,
                 iconColor = LumenSuccess,
                 gradientColors = listOf(LumenSuccess, LumenCyan),
-                onClick = onNavigateToQuiz,
+                onClick = {
+                    soundSystem.play(SoundType.BUTTON_TAP)
+                    onNavigateToQuiz()
+                },
                 testTag = "action_quiz_generator"
             )
         }
 
         item {
             QuickActionCard(
-                title = "Smart Exam Study Planner",
-                subtitle = "Get a realistic daily timetable tailored to your syllabus and weak spots",
+                title = "Smart Revision Timetable",
+                subtitle = "Get an optimal daily timetable tailored to school hours and revision windows",
                 icon = Icons.Default.DateRange,
                 iconColor = LumenGold,
                 gradientColors = listOf(LumenGold, LumenPurple),
-                onClick = onNavigateToPlanner,
+                onClick = {
+                    soundSystem.play(SoundType.BUTTON_TAP)
+                    onNavigateToPlanner()
+                },
                 testTag = "action_study_planner"
             )
         }
@@ -256,59 +373,32 @@ private fun HeroBanner(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "LUMEN",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 2.sp,
-                                    color = LumenGold
-                                )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "HELLO, ${userName.uppercase().ifBlank { "STUDENT" }} 👋",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.5.sp,
+                                color = LumenGold
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = LumenGold.copy(alpha = 0.2f)
-                            ) {
-                                Text(
-                                    text = "AI",
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = LumenGold,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                            }
-                        }
+                        )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Hello, $userName 👋",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.Bold,
+                            text = "What will we master today?",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Black,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clickable { onVoiceClick() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LumenOrb(size = 56.dp)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = "Ready to learn smarter today? Ask me any doubt in English, Hindi, or Hinglish.",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    LumenOrb(
+                        isThinking = false,
+                        isSpeaking = false,
+                        size = 56.dp,
+                        modifier = Modifier.clickable(onClick = onAskLumenClick)
                     )
-                )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -316,65 +406,56 @@ private fun HeroBanner(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Surface(
+                    Button(
+                        onClick = onAskLumenClick,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onAskLumenClick() }
-                            .testTag("hero_chat_button"),
-                        color = LumenGold,
-                        shape = RoundedCornerShape(12.dp)
+                            .height(46.dp)
+                            .testTag("ask_lumen_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LumenCyan
+                        )
                     ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Chat,
-                                contentDescription = null,
-                                tint = Color.Black,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Ask Lumen",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.Black
-                                )
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Chat,
+                            contentDescription = null,
+                            tint = Color.Black,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Ask Lumen",
+                            color = Color.Black,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
                     }
 
-                    Surface(
+                    Button(
+                        onClick = onVoiceClick,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onVoiceClick() }
-                            .testTag("hero_voice_button"),
-                        color = MaterialTheme.colorScheme.surface,
+                            .weight(1f)
+                            .height(46.dp)
+                            .testTag("voice_mode_button"),
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, LumenCyan.copy(alpha = 0.5f))
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LumenPurple
+                        )
                     ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = LumenCyan,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Voice Mode",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = LumenCyan
-                                )
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Voice Query",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
                     }
                 }
             }

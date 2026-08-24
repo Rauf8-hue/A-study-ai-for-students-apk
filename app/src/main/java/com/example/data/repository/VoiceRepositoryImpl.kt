@@ -6,23 +6,16 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import com.example.domain.models.VoiceState
 import com.example.domain.repository.VoiceRepository
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import java.util.Locale
 
 class VoiceRepositoryImpl(
     private val context: Context
-) : VoiceRepository, TextToSpeech.OnInitListener {
-
-    private val scope = CoroutineScope(Dispatchers.Main)
+) : VoiceRepository {
 
     private val _voiceState = MutableStateFlow(VoiceState.IDLE)
     override val voiceState: StateFlow<VoiceState> = _voiceState.asStateFlow()
@@ -34,50 +27,8 @@ class VoiceRepositoryImpl(
     override val isTtsSpeaking: StateFlow<Boolean> = _isTtsSpeaking.asStateFlow()
 
     private var speechRecognizer: SpeechRecognizer? = null
-    private var textToSpeech: TextToSpeech? = null
-    private var isTtsInitialized = false
-
     private var currentOnResult: ((String) -> Unit)? = null
     private var currentOnError: ((String) -> Unit)? = null
-    private var onSpeechCompleteCallback: (() -> Unit)? = null
-
-    init {
-        try {
-            textToSpeech = TextToSpeech(context.applicationContext, this)
-        } catch (_: Exception) {
-            // Safe fallback if TTS service not available
-        }
-    }
-
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            isTtsInitialized = true
-            textToSpeech?.language = Locale.getDefault()
-            textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    scope.launch {
-                        _isTtsSpeaking.value = true
-                        _voiceState.value = VoiceState.SPEAKING
-                    }
-                }
-
-                override fun onDone(utteranceId: String?) {
-                    scope.launch {
-                        _isTtsSpeaking.value = false
-                        _voiceState.value = VoiceState.IDLE
-                        onSpeechCompleteCallback?.invoke()
-                    }
-                }
-
-                override fun onError(utteranceId: String?) {
-                    scope.launch {
-                        _isTtsSpeaking.value = false
-                        _voiceState.value = VoiceState.IDLE
-                    }
-                }
-            })
-        }
-    }
 
     override fun startListening(onResult: (String) -> Unit, onError: (String) -> Unit) {
         currentOnResult = onResult
@@ -90,7 +41,6 @@ class VoiceRepositoryImpl(
         }
 
         try {
-            stopSpeaking()
             speechRecognizer?.destroy()
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
                 setRecognitionListener(object : RecognitionListener {
@@ -157,41 +107,17 @@ class VoiceRepositoryImpl(
     }
 
     override fun speak(text: String, onComplete: (() -> Unit)?) {
-        if (!isTtsInitialized || textToSpeech == null) {
-            onComplete?.invoke()
-            return
-        }
-
-        stopSpeaking()
-        onSpeechCompleteCallback = onComplete
-
-        // Strip markdown asterisks and headers for clean speech output
-        val cleanText = text
-            .replace("#", "")
-            .replace("*", "")
-            .replace("`", "")
-            .trim()
-
-        val params = Bundle()
-        params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "lumen_speech_${System.currentTimeMillis()}")
-        textToSpeech?.speak(cleanText, TextToSpeech.QUEUE_FLUSH, params, "lumen_speech")
+        // TTS disabled - responses are presented as text only
+        onComplete?.invoke()
     }
 
     override fun stopSpeaking() {
-        if (isTtsInitialized && textToSpeech != null) {
-            textToSpeech?.stop()
-            _isTtsSpeaking.value = false
-            if (_voiceState.value == VoiceState.SPEAKING) {
-                _voiceState.value = VoiceState.IDLE
-            }
-        }
+        _isTtsSpeaking.value = false
     }
 
     override fun shutdown() {
         try {
             speechRecognizer?.destroy()
-            textToSpeech?.stop()
-            textToSpeech?.shutdown()
         } catch (_: Exception) {}
     }
 }

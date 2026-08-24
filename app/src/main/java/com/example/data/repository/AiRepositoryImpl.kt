@@ -13,8 +13,8 @@ import com.example.domain.models.AiResult
 import com.example.domain.models.Flashcard
 import com.example.domain.models.QuizQuestion
 import com.example.domain.repository.AiRepository
-import com.squareup.moshi.Types
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -26,6 +26,26 @@ class AiRepositoryImpl(
     private val apiService: GeminiApiService = GeminiClient.apiService
 ) : AiRepository {
 
+    private suspend fun <T> executeWithRetry(
+        times: Int = 2,
+        initialDelayMs: Long = 600,
+        block: suspend () -> T
+    ): T {
+        var currentDelay = initialDelayMs
+        repeat(times - 1) {
+            try {
+                return block()
+            } catch (e: Exception) {
+                if (e is UnknownHostException || e.message?.contains("400") == true || e.message?.contains("403") == true) {
+                    throw e
+                }
+                delay(currentDelay)
+                currentDelay *= 2
+            }
+        }
+        return block()
+    }
+
     override suspend fun generateChatReply(
         history: List<Pair<String, String>>,
         userMessage: String,
@@ -33,13 +53,13 @@ class AiRepositoryImpl(
     ): AiResult<String> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
+            return@withContext AiResult.Error("Please set your Gemini API key in Settings.")
         }
 
         try {
             val contentList = mutableListOf<ContentDto>()
 
-            // Append previous turns (up to last 10 turns to stay responsive)
+            // Append recent history turns
             val recentHistory = history.takeLast(10)
             for ((role, text) in recentHistory) {
                 val mappedRole = if (role.equals("user", ignoreCase = true)) "user" else "model"
@@ -51,7 +71,7 @@ class AiRepositoryImpl(
                 )
             }
 
-            // Current user turn
+            // Current turn
             val currentParts = mutableListOf<PartDto>()
             currentParts.add(PartDto(text = userMessage))
             if (imageBase64 != null) {
@@ -72,22 +92,24 @@ class AiRepositoryImpl(
                     parts = listOf(PartDto(text = LumenPrompts.LUMEN_SYSTEM_PROMPT))
                 ),
                 generationConfig = GenerationConfigDto(
-                    temperature = 0.7f,
+                    temperature = 0.5f,
                     topP = 0.95f
                 )
             )
 
-            val response = apiService.generateContent(
-                model = AiConfig.DEFAULT_MODEL,
-                apiKey = apiKey,
-                request = request
-            )
+            val response = executeWithRetry {
+                apiService.generateContent(
+                    model = AiConfig.DEFAULT_MODEL,
+                    apiKey = apiKey,
+                    request = request
+                )
+            }
 
             val reply = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
             if (!reply.isNullOrBlank()) {
                 AiResult.Success(reply.trim())
             } else {
-                AiResult.Error("Lumen couldn't generate a response. Please try again.")
+                AiResult.Error("Something went wrong. Please wait a moment.")
             }
         } catch (e: Exception) {
             mapErrorToAiResult(e)
@@ -101,13 +123,14 @@ class AiRepositoryImpl(
     ): AiResult<String> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
+            return@withContext AiResult.Error("Please set your Gemini API key in Settings.")
         }
 
         try {
-            val prompt = LumenPrompts.buildHomeworkPrompt(problemText, subject)
             val parts = mutableListOf<PartDto>()
+            val prompt = LumenPrompts.buildHomeworkPrompt(problemText, subject)
             parts.add(PartDto(text = prompt))
+
             if (imageBase64 != null) {
                 parts.add(
                     PartDto(
@@ -125,21 +148,24 @@ class AiRepositoryImpl(
                     parts = listOf(PartDto(text = LumenPrompts.LUMEN_SYSTEM_PROMPT))
                 ),
                 generationConfig = GenerationConfigDto(
-                    temperature = 0.4f // Lower temperature for accurate math/STEM reasoning
+                    temperature = 0.3f,
+                    topP = 0.9f
                 )
             )
 
-            val response = apiService.generateContent(
-                model = AiConfig.REASONING_MODEL,
-                apiKey = apiKey,
-                request = request
-            )
+            val response = executeWithRetry {
+                apiService.generateContent(
+                    model = AiConfig.REASONING_MODEL,
+                    apiKey = apiKey,
+                    request = request
+                )
+            }
 
             val reply = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
             if (!reply.isNullOrBlank()) {
                 AiResult.Success(reply.trim())
             } else {
-                AiResult.Error("Lumen could not solve this problem. Please check the question and try again.")
+                AiResult.Error("Something went wrong. Please wait a moment.")
             }
         } catch (e: Exception) {
             mapErrorToAiResult(e)
@@ -152,7 +178,7 @@ class AiRepositoryImpl(
     ): AiResult<String> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
+            return@withContext AiResult.Error("Please set your Gemini API key in Settings.")
         }
 
         try {
@@ -167,20 +193,25 @@ class AiRepositoryImpl(
                 systemInstruction = ContentDto(
                     parts = listOf(PartDto(text = LumenPrompts.LUMEN_SYSTEM_PROMPT))
                 ),
-                generationConfig = GenerationConfigDto(temperature = 0.5f)
+                generationConfig = GenerationConfigDto(
+                    temperature = 0.4f,
+                    topP = 0.9f
+                )
             )
 
-            val response = apiService.generateContent(
-                model = AiConfig.DEFAULT_MODEL,
-                apiKey = apiKey,
-                request = request
-            )
+            val response = executeWithRetry {
+                apiService.generateContent(
+                    model = AiConfig.DEFAULT_MODEL,
+                    apiKey = apiKey,
+                    request = request
+                )
+            }
 
             val reply = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
             if (!reply.isNullOrBlank()) {
                 AiResult.Success(reply.trim())
             } else {
-                AiResult.Error("Lumen couldn't summarize the notes. Please try with different text.")
+                AiResult.Error("Something went wrong. Please wait a moment.")
             }
         } catch (e: Exception) {
             mapErrorToAiResult(e)
@@ -193,7 +224,7 @@ class AiRepositoryImpl(
     ): AiResult<List<Flashcard>> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
+            return@withContext AiResult.Error("Please set your Gemini API key in Settings.")
         }
 
         try {
@@ -205,28 +236,34 @@ class AiRepositoryImpl(
                         parts = listOf(PartDto(text = prompt))
                     )
                 ),
+                systemInstruction = ContentDto(
+                    parts = listOf(PartDto(text = "You are a flashcard generator. Respond ONLY with valid JSON array."))
+                ),
                 generationConfig = GenerationConfigDto(
-                    temperature = 0.6f,
-                    responseMimeType = "application/json"
+                    temperature = 0.4f,
+                    topP = 0.9f
                 )
             )
 
-            val response = apiService.generateContent(
-                model = AiConfig.DEFAULT_MODEL,
-                apiKey = apiKey,
-                request = request
-            )
-
-            val rawJson = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
-            if (rawJson.isNullOrBlank()) {
-                return@withContext AiResult.Error("Failed to generate flashcards. Please try again.")
+            val response = executeWithRetry {
+                apiService.generateContent(
+                    model = AiConfig.DEFAULT_MODEL,
+                    apiKey = apiKey,
+                    request = request
+                )
             }
 
-            val cards = parseFlashcardsJson(rawJson)
-            if (cards.isNotEmpty()) {
-                AiResult.Success(cards)
+            val reply = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
+            if (!reply.isNullOrBlank()) {
+                val cleanedJson = cleanJsonString(reply)
+                val flashcards = parseFlashcardsJson(cleanedJson)
+                if (flashcards.isNotEmpty()) {
+                    AiResult.Success(flashcards)
+                } else {
+                    AiResult.Error("Something went wrong. Please wait a moment.")
+                }
             } else {
-                AiResult.Error("Could not extract flashcards from response.")
+                AiResult.Error("Something went wrong. Please wait a moment.")
             }
         } catch (e: Exception) {
             mapErrorToAiResult(e)
@@ -240,7 +277,7 @@ class AiRepositoryImpl(
     ): AiResult<List<QuizQuestion>> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
+            return@withContext AiResult.Error("Please set your Gemini API key in Settings.")
         }
 
         try {
@@ -252,28 +289,34 @@ class AiRepositoryImpl(
                         parts = listOf(PartDto(text = prompt))
                     )
                 ),
+                systemInstruction = ContentDto(
+                    parts = listOf(PartDto(text = "You are an educational quiz generator. Output ONLY a valid JSON array of questions."))
+                ),
                 generationConfig = GenerationConfigDto(
-                    temperature = 0.7f,
-                    responseMimeType = "application/json"
+                    temperature = 0.4f,
+                    topP = 0.9f
                 )
             )
 
-            val response = apiService.generateContent(
-                model = AiConfig.DEFAULT_MODEL,
-                apiKey = apiKey,
-                request = request
-            )
-
-            val rawJson = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
-            if (rawJson.isNullOrBlank()) {
-                return@withContext AiResult.Error("Failed to generate quiz. Please try again.")
+            val response = executeWithRetry {
+                apiService.generateContent(
+                    model = AiConfig.DEFAULT_MODEL,
+                    apiKey = apiKey,
+                    request = request
+                )
             }
 
-            val questions = parseQuizJson(rawJson)
-            if (questions.isNotEmpty()) {
-                AiResult.Success(questions)
+            val reply = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
+            if (!reply.isNullOrBlank()) {
+                val cleanedJson = cleanJsonString(reply)
+                val questions = parseQuizJson(cleanedJson)
+                if (questions.isNotEmpty()) {
+                    AiResult.Success(questions)
+                } else {
+                    AiResult.Error("Something went wrong. Please wait a moment.")
+                }
             } else {
-                AiResult.Error("Could not extract quiz questions.")
+                AiResult.Error("Something went wrong. Please wait a moment.")
             }
         } catch (e: Exception) {
             mapErrorToAiResult(e)
@@ -288,7 +331,7 @@ class AiRepositoryImpl(
     ): AiResult<String> = withContext(Dispatchers.IO) {
         val apiKey = AiConfig.apiKey
         if (apiKey.isEmpty() || apiKey == "MY_GEMINI_API_KEY") {
-            return@withContext AiResult.Error("Couldn't connect right now. Please try again.")
+            return@withContext AiResult.Error("Please set your Gemini API key in Settings.")
         }
 
         try {
@@ -303,20 +346,25 @@ class AiRepositoryImpl(
                 systemInstruction = ContentDto(
                     parts = listOf(PartDto(text = LumenPrompts.LUMEN_SYSTEM_PROMPT))
                 ),
-                generationConfig = GenerationConfigDto(temperature = 0.6f)
+                generationConfig = GenerationConfigDto(
+                    temperature = 0.4f,
+                    topP = 0.9f
+                )
             )
 
-            val response = apiService.generateContent(
-                model = AiConfig.DEFAULT_MODEL,
-                apiKey = apiKey,
-                request = request
-            )
+            val response = executeWithRetry {
+                apiService.generateContent(
+                    model = AiConfig.DEFAULT_MODEL,
+                    apiKey = apiKey,
+                    request = request
+                )
+            }
 
             val reply = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
             if (!reply.isNullOrBlank()) {
                 AiResult.Success(reply.trim())
             } else {
-                AiResult.Error("Lumen could not generate a study plan. Please try again.")
+                AiResult.Error("Something went wrong. Please wait a moment.")
             }
         } catch (e: Exception) {
             mapErrorToAiResult(e)
@@ -326,33 +374,17 @@ class AiRepositoryImpl(
     private fun parseFlashcardsJson(jsonString: String): List<Flashcard> {
         val list = mutableListOf<Flashcard>()
         try {
-            val cleaned = cleanJsonString(jsonString)
-            val jsonArray = JSONArray(cleaned)
+            val jsonArray = JSONArray(jsonString)
             for (i in 0 until jsonArray.length()) {
                 val obj = jsonArray.getJSONObject(i)
-                val question = obj.optString("question", "Question $i")
-                val answer = obj.optString("answer", "Answer $i")
-                list.add(Flashcard(deckId = 0, question = question, answer = answer))
+                val q = obj.optString("question", "")
+                val a = obj.optString("answer", "")
+                if (q.isNotBlank() && a.isNotBlank()) {
+                    list.add(Flashcard(question = q, answer = a))
+                }
             }
         } catch (e: Exception) {
-            // Fallback line-by-line parsing if json array was wrapped
-            try {
-                val cleaned = cleanJsonString(jsonString)
-                val obj = JSONObject(cleaned)
-                val flashcardsArray = obj.optJSONArray("flashcards") ?: obj.optJSONArray("cards")
-                if (flashcardsArray != null) {
-                    for (i in 0 until flashcardsArray.length()) {
-                        val cardObj = flashcardsArray.getJSONObject(i)
-                        list.add(
-                            Flashcard(
-                                deckId = 0,
-                                question = cardObj.optString("question", ""),
-                                answer = cardObj.optString("answer", "")
-                            )
-                        )
-                    }
-                }
-            } catch (_: Exception) {}
+            // Fallback parsing if needed
         }
         return list
     }
@@ -360,14 +392,7 @@ class AiRepositoryImpl(
     private fun parseQuizJson(jsonString: String): List<QuizQuestion> {
         val list = mutableListOf<QuizQuestion>()
         try {
-            val cleaned = cleanJsonString(jsonString)
-            val jsonArray = if (cleaned.trim().startsWith("[")) {
-                JSONArray(cleaned)
-            } else {
-                val rootObj = JSONObject(cleaned)
-                rootObj.optJSONArray("questions") ?: rootObj.optJSONArray("quiz") ?: JSONArray()
-            }
-
+            val jsonArray = JSONArray(jsonString)
             for (i in 0 until jsonArray.length()) {
                 val obj = jsonArray.getJSONObject(i)
                 val id = obj.optInt("id", i + 1)
@@ -376,11 +401,11 @@ class AiRepositoryImpl(
                 val optionsList = mutableListOf<String>()
                 if (optionsArray != null) {
                     for (j in 0 until optionsArray.length()) {
-                        optionsList.add(optionsArray.getString(j))
+                        optionsList.add(optionsArray.optString(j, ""))
                     }
                 }
                 val correctIndex = obj.optInt("correctIndex", 0)
-                val explanation = obj.optString("explanation", "Great job!")
+                val explanation = obj.optString("explanation", "")
 
                 if (question.isNotBlank() && optionsList.isNotEmpty()) {
                     list.add(
@@ -395,7 +420,7 @@ class AiRepositoryImpl(
                 }
             }
         } catch (e: Exception) {
-            // Log or fallback
+            // Fallback parsing
         }
         return list
     }
@@ -420,16 +445,16 @@ class AiRepositoryImpl(
                 e
             )
             is SocketTimeoutException -> AiResult.Error(
-                "Couldn't connect right now. Please try again.",
+                "Connection issue. Trying again...",
                 e
             )
             is IOException -> AiResult.Error(
-                "Please check your internet connection.",
+                "Connection issue. Please try again later.",
                 e
             )
             else -> {
                 AiResult.Error(
-                    "Couldn't connect right now. Please try again.",
+                    "Something went wrong. Please wait a moment.",
                     e
                 )
             }
